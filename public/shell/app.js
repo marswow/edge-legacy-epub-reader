@@ -48,6 +48,10 @@
     importBtn: document.getElementById('importBtn'),
     importEmptyBtn: document.getElementById('importEmptyBtn'),
     epubFileInput: document.getElementById('epubFileInput'),
+    assocGuideBtn: document.getElementById('assocGuideBtn'),
+    assocModal: document.getElementById('assocModal'),
+    assocCloseBtn: document.getElementById('assocCloseBtn'),
+    assocModalBody: document.getElementById('assocModalBody'),
     langToggleLibBtn: document.getElementById('langToggleLibBtn'),
     langToggleReaderBtn: document.getElementById('langToggleReaderBtn'),
 
@@ -1030,6 +1034,19 @@
     el.langToggleLibBtn.addEventListener('click', toggleLanguage);
     el.langToggleReaderBtn.addEventListener('click', toggleLanguage);
 
+    // File Association & Browser Extension Info Modal
+    if (el.assocGuideBtn) {
+      el.assocGuideBtn.addEventListener('click', openAssocModal);
+    }
+    if (el.assocCloseBtn) {
+      el.assocCloseBtn.addEventListener('click', () => el.assocModal.classList.add('hidden'));
+    }
+    if (el.assocModal) {
+      el.assocModal.addEventListener('click', (e) => {
+        if (e.target === el.assocModal) el.assocModal.classList.add('hidden');
+      });
+    }
+
     // Top bar & bottom hover reveal
     const enterBarHover = () => {
       state.barsPinnedByHover = true;
@@ -1490,6 +1507,59 @@
     window.addEventListener('beforeunload', () => {
       if (state.controller) state.controller.flushAll();
     });
+  }
+
+  async function openAssocModal() {
+    if (!el.assocModal || !el.assocModalBody) return;
+    el.assocModal.classList.remove('hidden');
+    el.assocModalBody.innerHTML = '<div style="padding:16px;text-align:center;color:#666;">Loading…</div>';
+    try {
+      const info = await fetch('/api/system/info').then(r => r.json());
+      const a = info.assoc || {};
+      const extDir = a.extensionDir || `${info.rootDir}\\extension`;
+      const isZh = state.lang !== 'en-US';
+      el.assocModalBody.innerHTML = `
+        <div class="assoc-section">
+          <h4>
+            <span>${isZh ? '1. 独立执行程序关联 (EdgeLegacyEpub.exe)' : '1. Standalone Executable Association'}</span>
+            <span class="assoc-badge ${a.appRegistered ? 'on' : 'off'}">${a.appRegistered ? (isZh ? '已注册' : 'Registered') : (isZh ? '未注册' : 'Not registered')}</span>
+          </h4>
+          <div>${isZh
+            ? '双击项目根目录下的 <code>associate-app.bat</code>，即可将带原版图标的 <code>EdgeLegacyEpub.exe</code> 注册到 Windows，双击任意 <code>.epub</code> 无黑框独立窗口打开（自动复用已运行服务）。'
+            : 'Run <code>associate-app.bat</code> in the project root to register <code>EdgeLegacyEpub.exe</code> for <code>.epub</code> files (per-user HKCU, no admin required).'}</div>
+        </div>
+        <div class="assoc-section">
+          <h4>
+            <span>${isZh ? '2. Chrome / Edge 浏览器关联' : '2. Chrome / Edge Browser Association'}</span>
+            <span class="assoc-badge ${a.browserRegistered ? 'on' : 'off'}">${a.browserRegistered ? (isZh ? '已注册' : 'Registered') : (isZh ? '未注册' : 'Not registered')}</span>
+          </h4>
+          <div>${isZh
+            ? '双击运行 <code>associate-browser.bat</code>（选择 Edge 或 Chrome），再配合下方 MV3 扩展即可双击 <code>.epub</code> 直接在浏览器中打开并接管渲染。卸载关联请运行 <code>unassociate.bat</code>。'
+            : 'Run <code>associate-browser.bat</code> (Edge or Chrome) together with the MV3 extension below. Run <code>unassociate.bat</code> to remove associations.'}</div>
+        </div>
+        <div class="assoc-section">
+          <h4>
+            <span>${isZh ? '3. Chrome / Edge 浏览器扩展 (Manifest V3)' : '3. Chrome / Edge MV3 Extension'}</span>
+            <span class="assoc-badge on">${isZh ? '已就绪' : 'Ready'}</span>
+          </h4>
+          <div>${isZh
+            ? '打开 <code>edge://extensions</code> 或 <code>chrome://extensions</code> → 开启「开发者模式」→ 点击「加载解压缩的扩展」并选择下方目录；然后进入扩展详情开启<strong>「允许访问文件网址」</strong>。'
+            : 'Open <code>edge://extensions</code> or <code>chrome://extensions</code>, enable Developer mode, click Load unpacked for the folder below, and enable <strong>Allow access to file URLs</strong>.'}</div>
+          <div class="assoc-path-row">
+            <code title="${escapeHtml(extDir)}">${escapeHtml(extDir)}</code>
+            <button id="copyExtDirBtn" class="edge-btn" type="button" style="height:28px;padding:0 10px;">${isZh ? '复制路径' : 'Copy'}</button>
+          </div>
+          ${a.extensionZipExists ? `<div style="margin-top:8px;font-size:12px;color:#57606a;">${isZh ? '离线分发压缩包：' : 'Packaged ZIP: '}<code>dist/edge-legacy-epub-extension.zip</code></div>` : ''}
+        </div>`;
+      const copyBtn = document.getElementById('copyExtDirBtn');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', () => {
+          navigator.clipboard && navigator.clipboard.writeText(extDir).then(() => showToast(t('copiedToast'))).catch(() => {});
+        });
+      }
+    } catch (err) {
+      el.assocModalBody.innerHTML = `<div style="color:#c42b1c;">${escapeHtml(err.message)}</div>`;
+    }
   }
 
   // =========================================================================

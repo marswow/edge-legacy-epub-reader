@@ -22,6 +22,7 @@
         </div>
       </div>
       <div class="lib-actions">
+        <button id="assocGuideBtn" class="edge-btn" type="button" data-i18n="fileAssocBtn">文件关联与扩展</button>
         <button id="langToggleLibBtn" class="edge-btn" type="button">EN</button>
         <button id="importBtn" class="edge-btn primary" type="button">
           <span data-i18n="importEpub">导入 EPUB 电子书</span>
@@ -44,6 +45,17 @@
         <button id="importEmptyBtn" class="edge-btn primary" type="button" data-i18n="importEpub">导入 EPUB 电子书</button>
       </div>
     </main>
+
+    <!-- File Association & Browser Extension Info Modal -->
+    <div id="assocModal" class="assoc-modal-backdrop hidden">
+      <div class="assoc-modal" role="dialog" aria-modal="true">
+        <div class="panel-header">
+          <h3 class="panel-title" data-i18n="fileAssocTitle">.epub 文件关联与浏览器扩展</h3>
+          <button id="assocCloseBtn" class="panel-close-btn" type="button">&#x2715;</button>
+        </div>
+        <div class="assoc-modal-body" id="assocModalBody"></div>
+      </div>
+    </div>
   </div>
 
   <!-- =====================================================================

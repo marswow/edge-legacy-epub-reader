@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Edge Legacy EPUB Reader",
+  "version": "1.0.0",
+  "description": "在 Chrome / Edge 中接管并打开本地或网页 .epub 文件。支持联动本机原版 EdgeHTML BookViewer 服务，也可零后端离线直接阅读。",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Edge Legacy EPUB Reader",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "options_page": "options.html",
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage",
+    "tabs",
+    "downloads",
+    "webNavigation",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "file:///*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "file:///*.epub",
+        "file:///*.EPUB",
+        "file:///*.epub?*",
+        "file:///*.epub#*"
+      ],
+      "js": [
+        "redirect.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

@@ -85,7 +85,39 @@ npm run sample
   node server/index.js --port 19000
   ```
 
-### 4. 常用快捷键
+### 4. `.epub` 文件关联与 Chrome / Edge 浏览器扩展
+
+本项目支持**两种 `.epub` 文件关联方式**（均仅写入当前用户 `HKCU` 注册表，**无需管理员权限**，可随时一键卸载）：
+
+#### 方式一：独立执行程序关联（推荐）
+
+- 项目内置原生无黑框启动器 `launcher/EdgeLegacyEpub.exe`（嵌入原版蓝白书本图标 `EdgeLegacyEPUB.ico`，可运行 `npm run build:launcher` 从 `launcher/EdgeLegacyEpub.cs` 重新编译）。
+- 直接双击根目录的 **`associate-app.bat`**（或执行 `npm run assoc:app`）。
+- 在弹出的 Windows「设置 → 应用 → 默认应用 → `.epub`」中，选择 **Edge Legacy EPUB Reader (独立程序)**。
+- 之后双击任意 `.epub` 即可无黑框弹出独立应用窗口打开，且自动复用已在运行的本地服务（不会端口冲突）。
+
+#### 方式二：Chrome / Edge 浏览器文件关联 + MV3 扩展插件
+
+1. **安装扩展插件（`extension/` 目录，Manifest V3）**：
+   - 打开 `edge://extensions`（Edge）或 `chrome://extensions`（Chrome）；
+   - 打开右上角「**开发者模式**」；
+   - 点击「**加载解压缩的扩展**」，选择项目根目录下的 `extension\` 文件夹（也可使用打包好的 `dist/edge-legacy-epub-extension.zip`，运行 `npm run build:ext` 可重新生成）；
+   - 点击该扩展的「**详情**」，务必开启「**允许访问文件网址 (Allow access to file URLs)**」。
+2. **注册浏览器 `.epub` 文件关联**：
+   - 双击根目录的 **`associate-browser.bat`**（按提示选择 Edge 或 Chrome，或执行 `npm run assoc:browser`）；
+   - 在弹出的 Windows「默认应用」中选定 **Edge Legacy EPUB Reader (Microsoft Edge / Google Chrome 扩展模式)**。
+3. **双模式自动切换**：
+   - 当本机服务（`127.0.0.1:18420`）**运行中**：扩展自动导入并在 **100% 原版 570KB BookViewer 引擎** 中打开（书架、进度、书签、笔记与桌面端完全互通）；
+   - 当本机服务**未启动**：扩展自动切换至内置的**零后端离线 EPUB 阅读器**（支持单/双页排版、目录、字号、四色主题、行距、全书检索、书签与阅读进度保存）；
+   - 也可以在扩展设置页手动固定模式，或开启「自动接管网页 `.epub` 链接」、右键 `.epub` 链接选择“使用 Edge 经典 EPUB 阅读器打开”。
+
+#### 一键卸载文件关联
+
+双击根目录的 **`unassociate.bat`**（或执行 `npm run assoc:remove`）即可清理所有注册表项。
+
+> 提示：在书架页面右上角点击「**文件关联与扩展**」按钮，可随时查看当前关联状态并一键复制扩展目录路径。
+
+### 5. 常用快捷键
 
 | 快捷键 | 功能 |
 | --- | --- |
@@ -99,7 +131,7 @@ npm run sample
 | `Ctrl + +` / `Ctrl + -` | 放大 / 缩小（或调整 FXL 缩放） |
 | `Esc` | 关闭当前弹窗 / 侧边栏 / 批注框 |
 
-### 5. 本地数据说明
+### 6. 本地数据说明
 
 所有导入的 `.epub` 文件、阅读进度、书签、高亮、笔记和阅读偏好都会保存在项目根目录的 `data/` 文件夹下（该目录已加入 `.gitignore`，不会提交到仓库）：
 
@@ -144,7 +176,13 @@ edge-legacy-epub-reader/
 │   └── data-store.js               # 本地 JSON 持久化存储
 ├── scripts/                        # 示例书与测试样本生成脚本
 ├── tests/                          # 22 项 1:1 对照自动化测试套件与测试样本
-└── start.bat                       # Windows 一键启动 / 拖放导入脚本
+├── extension/                  # Chrome / Edge Manifest V3 双模式浏览器扩展
+├── launcher/                   # 原生无黑框 Windows 启动器 (EdgeLegacyEpub.exe / .cs / .vbs)
+├── dist/                       # 打包好的离线扩展 zip (edge-legacy-epub-extension.zip)
+├── associate-app.bat           # 一键注册独立执行程序 (.epub) 文件关联
+├── associate-browser.bat       # 一键注册 Edge / Chrome 浏览器 (.epub) 文件关联
+├── unassociate.bat             # 一键卸载 .epub 文件关联
+└── start.bat                   # Windows 一键启动 / 拖放导入脚本
 ```
 
 ---

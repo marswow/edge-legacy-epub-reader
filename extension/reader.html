@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edge Legacy EPUB Reader</title>
+  <link rel="icon" type="image/png" href="icons/icon-48.png" />
+  <link rel="stylesheet" href="reader.css" />
+</head>
+<body class="theme-Light">
+  <!-- Drop / File Picker Overlay when opened without a target EPUB -->
+  <div id="emptyState" class="empty-state hidden">
+    <div class="empty-card">
+      <img src="icons/icon-128.png" alt="EPUB" class="empty-icon" />
+      <h1>Edge Legacy EPUB Reader</h1>
+      <p class="empty-desc">支持联动本机原版 EdgeHTML BookViewer 服务，也可零后端直接离线阅读。</p>
+      <div id="serverStatusBanner" class="status-pill checking">正在检测本机阅读服务…</div>
+      <div class="empty-actions">
+        <button id="pickFileBtn" class="btn primary" type="button">打开本地 .epub 文件</button>
+        <button id="openServerBtn" class="btn hidden" type="button">打开本机书架</button>
+        <button id="openOptionsBtn" class="btn" type="button">扩展与关联设置</button>
+      </div>
+      <input id="fileInput" type="file" accept=".epub,application/epub+zip" class="hidden" />
+      <p class="drop-hint">也可以直接把 .epub 文件拖放到此页面</p>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="loading-overlay">
+    <div class="spinner"></div>
+    <p id="loadingText">正在打开 EPUB 电子书…</p>
+  </div>
+
+  <!-- Offline Reader Shell (used when local Node server is not running or offline mode chosen) -->
+  <div id="readerShell" class="hidden">
+    <header id="topBar">
+      <div class="bar-left">
+        <span id="modeBadge" class="mode-badge" title="当前使用扩展内置离线引擎渲染">离线模式</span>
+        <span id="bookTitle"></span>
+      </div>
+      <div class="bar-right">
+        <button id="switchToServerBtn" class="text-btn hidden" type="button" title="检测到本机原版 BookViewer 服务，点击切换获得完整功能">切换至原版引擎</button>
+        <button id="tocBtn" class="icon-btn" type="button" title="目录与书签">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h12v2H3v-2z"/></svg>
+        </button>
+        <button id="searchBtn" class="icon-btn" type="button" title="在书中查找 (Ctrl+F)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        </button>
+        <button id="customizeBtn" class="icon-btn" type="button" title="排版与主题" style="font-weight:600;font-size:14px;">Aa</button>
+        <button id="bookmarkBtn" class="icon-btn" type="button" title="添加/移除书签">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15l-5-2.18L7 18V5h10v13z"/></svg>
+        </button>
+        <button id="openNewBtn" class="icon-btn" type="button" title="打开其他 .epub">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/></svg>
+        </button>
+        <button id="optionsIconBtn" class="icon-btn" type="button" title="扩展设置">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.484.484 0 0 0 14.08 2h-3.84a.484.484 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.88 8.47a.49.49 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="viewport">
+      <iframe id="chapterFrame" sandbox="allow-same-origin" title="EPUB Content"></iframe>
+      <button id="prevBtn" class="nav-arrow left" type="button" title="上一页">‹</button>
+      <button id="nextBtn" class="nav-arrow right" type="button" title="下一页">›</button>
+    </main>
+
+    <footer id="bottomBar">
+      <span id="chapterLabel"></span>
+      <input id="progressSlider" type="range" min="0" max="100" step="0.1" value="0" />
+      <span id="pageInfo">1 / 1</span>
+    </footer>
+
+    <!-- Hub Drawer: TOC & Bookmarks -->
+    <aside id="hubPanel" class="side-panel hidden">
+      <div class="panel-header">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="toc" type="button">目录</button>
+          <button class="tab-btn" data-tab="bookmarks" type="button">书签</button>
+        </div>
+        <button class="close-btn" data-close-panel type="button">✕</button>
+      </div>
+      <div id="tocList" class="panel-body"></div>
+      <div id="bookmarksList" class="panel-body hidden"></div>
+    </aside>
+
+    <!-- Search Drawer -->
+    <aside id="searchPanel" class="side-panel hidden">
+      <div class="panel-header">
+        <strong>在书中查找</strong>
+        <button class="close-btn" data-close-panel type="button">✕</button>
+      </div>
+      <div class="search-row">
+        <input id="searchInput" type="search" placeholder="输入关键词回车搜索…" />
+        <button id="searchGoBtn" class="btn primary small" type="button">查找</button>
+      </div>
+      <div id="searchResults" class="panel-body"></div>
+    </aside>
+
+    <!-- Customize Flyout -->
+    <aside id="customizePanel" class="side-panel compact hidden">
+      <div class="panel-header">
+        <strong>文本选项</strong>
+        <button class="close-btn" data-close-panel type="button">✕</button>
+      </div>
+      <div class="panel-body opt-body">
+        <div class="opt-group">
+          <div class="opt-label">字号</div>
+          <div class="opt-row">
+            <button id="fontDecBtn" class="opt-btn" type="button">A-</button>
+            <span id="fontSizeVal">18px</span>
+            <button id="fontIncBtn" class="opt-btn" type="button">A+</button>
+          </div>
+        </div>
+        <div class="opt-group">
+          <div class="opt-label">页面布局</div>
+          <div class="opt-row">
+            <button class="opt-btn" data-cols="1" type="button">单页</button>
+            <button class="opt-btn active" data-cols="2" type="button">双页</button>
+          </div>
+        </div>
+        <div class="opt-group">
+          <div class="opt-label">页面主题</div>
+          <div class="swatch-row">
+            <button class="swatch active" data-theme="Light" style="background:#fff;color:#111;" type="button">A</button>
+            <button class="swatch" data-theme="Sepia" style="background:#f9f5e8;color:#3b3222;" type="button">A</button>
+            <button class="swatch" data-theme="Gray" style="background:#e6e6e6;color:#111;" type="button">A</button>
+            <button class="swatch" data-theme="Black" style="background:#1f1f1f;color:#eee;" type="button">A</button>
+          </div>
+        </div>
+        <div class="opt-group">
+          <div class="opt-label">行距</div>
+          <div class="opt-row">
+            <button class="opt-btn active" data-lh="1.75" type="button">标准</button>
+            <button class="opt-btn" data-lh="2.15" type="button">宽松</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Offline Footnote Popup -->
+  <div id="footnoteModal" class="footnote-modal hidden" role="dialog">
+    <div class="footnote-card">
+      <div class="footnote-head">
+        <span>脚注</span>
+        <button id="footnoteCloseBtn" class="close-btn" type="button">✕</button>
+      </div>
+      <div id="footnoteBody" class="footnote-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="epub-zip.js"></script>
+  <script src="epub-parser-browser.js"></script>
+  <script src="reader.js"></script>
+</body>
+</html>

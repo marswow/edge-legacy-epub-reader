@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>Edge Legacy EPUB Reader</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 310px;
+      padding: 16px;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      color: #1f2328;
+      background: #fff;
+    }
+    .head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .head img { width: 32px; height: 32px; }
+    .head h1 { font-size: 14.5px; margin: 0; }
+    .head p { font-size: 11.5px; margin: 2px 0 0; color: #656d76; }
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 10px;
+      margin-bottom: 7px;
+      border-radius: 6px;
+      background: #f6f8fa;
+      font-size: 12px;
+    }
+    .badge { font-weight: 600; padding: 2px 7px; border-radius: 999px; font-size: 11px; }
+    .badge.ok { background: #dafbe1; color: #1a7f37; }
+    .badge.warn { background: #fff8c5; color: #9a6700; }
+    .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    button {
+      height: 34px;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      background: #fff;
+      color: #1f2328;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { background: #f3f4f6; }
+    button.primary { background: #0078d7; border-color: #0078d7; color: #fff; font-weight: 600; }
+    button.primary:hover { background: #0066b8; }
+    .tip { margin-top: 10px; font-size: 11px; color: #656d76; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <img src="icons/icon-48.png" alt="EPUB" />
+    <div>
+      <h1>Edge Legacy EPUB Reader</h1>
+      <p>经典阅读器扩展（Chrome / Edge）</p>
+    </div>
+  </div>
+
+  <div class="status-row">
+    <span>本机原版引擎服务</span>
+    <span id="serverBadge" class="badge warn">检测中…</span>
+  </div>
+  <div class="status-row">
+    <span>访问本地 file:// 权限</span>
+    <span id="filePermBadge" class="badge warn">检测中…</span>
+  </div>
+
+  <div class="actions">
+    <button id="openReaderBtn" class="primary" type="button">打开本地 .epub 文件</button>
+    <button id="openLibraryBtn" type="button">打开本机书架</button>
+    <button id="openOptionsBtn" type="button">扩展与文件关联设置</button>
+  </div>
+
+  <p class="tip">若双击本地 .epub 无法自动接管，请在扩展管理详情页开启「允许访问文件网址」。</p>
+
+  <script src="popup.js"></script>
+</body>
+</html>

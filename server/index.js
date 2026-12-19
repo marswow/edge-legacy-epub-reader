@@ -7,6 +7,7 @@ const AdmZip = require('adm-zip');
 
 const { parseEpubFile, findZipEntry, normalizePosixPath } = require('./epub-parser');
 const store = require('./data-store');
+const fileAssoc = require('../scripts/register-file-assoc');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const ASSETS_DIR = path.join(PUBLIC_DIR, 'Assets');
@@ -64,6 +65,28 @@ function getLoadedBook(bookId) {
 
 function invalidateBookCache(bookId) {
   bookCache.delete(bookId);
+}
+
+function applyExtensionCors(req, res) {
+  const origin = req.headers.origin;
+  if (!origin) return;
+  const allowed =
+    origin.startsWith('chrome-extension://') ||
+    origin.startsWith('extension://') ||
+    origin.startsWith('moz-extension://') ||
+    /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin);
+  if (allowed) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-File-Name');
+    res.setHeader('Access-Control-Allow-Private-Network', 'true');
+  }
+}
+
+function isLoopbackRemote(req) {
+  const addr = req.socket && req.socket.remoteAddress || '';
+  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
 }
 
 function sendJson(res, statusCode, data) {
@@ -148,6 +171,10 @@ function preprocessXhtmlForHtml5(buf, injectReadingSystem = false) {
   if (injectReadingSystem && /<head\b[^>]*>/i.test(html)) {
     html = html.replace(/<head\b([^>]*)>/i, `<head$1>${EPUB_READING_SYSTEM_SCRIPT}`);
   }
+  // Ensure malformed EPUB fragments still contain <html><head></head><body>...</body></html>
+  if (!/<body\b/i.test(html) && !/<svg\b[^>]*xmlns=/i.test(html.trim().slice(0, 200))) {
+    html = `<!DOCTYPE html><html><head><meta charset="utf-8"/></head><body>${html}</body></html>`;
+  }
   return Buffer.from(html, 'utf8');
 }
 
@@ -159,6 +186,15 @@ function createServer() {
       const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
       const pathname = decodeURIComponent(urlObj.pathname);
 
+      // Apply CORS for Chrome/Edge MV3 extension & loopback API requests
+      if (pathname.startsWith('/api/')) {
+        applyExtensionCors(req, res);
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204);
+          return res.end();
+        }
+      }
+
       // ---------------------------------------------------------------
       // 1. Legacy Edge BookViewer Virtual Routes:
       //    /book/:bookId/Assets/*  -> public/Assets/BookViewer/* (fallback public/Assets/*)
@@ -167,6 +203,10 @@ function createServer() {
       const bookAssetMatch = pathname.match(/^\/book\/([a-f0-9]+)\/Assets\/(.*)$/i);
       if (bookAssetMatch && req.method === 'GET') {
         const rel = bookAssetMatch[2];
+        if (rel === 'null' || rel === 'undefined') {
+          res.writeHead(204);
+          return res.end();
+        }
         const primary = safeJoin(BOOKVIEWER_DIR, rel);
         if (primary && fs.existsSync(primary) && fs.statSync(primary).isFile()) {
           return serveStaticFile(res, primary);
@@ -212,8 +252,56 @@ function createServer() {
       // ---------------------------------------------------------------
       // 2. REST API Endpoints
       // ---------------------------------------------------------------
+      if (pathname === '/api/health' && req.method === 'GET') {
+        return sendJson(res, 200, {
+          ok: true,
+          app: 'edge-legacy-epub-reader',
+          version: '1.0.0',
+        });
+      }
+
+      if (pathname === '/api/system/info' && req.method === 'GET') {
+        return sendJson(res, 200, {
+          rootDir: path.join(__dirname, '..'),
+          platform: process.platform,
+          assoc: fileAssoc.getStatus(),
+        });
+      }
+
       if (pathname === '/api/books' && req.method === 'GET') {
         return sendJson(res, 200, { books: store.getLibrary() });
+      }
+
+      if (pathname === '/api/books/open-local' && req.method === 'POST') {
+        if (!isLoopbackRemote(req)) {
+          return sendError(res, 403, 'Localhost only');
+        }
+        const body = await readRequestBody(req, 64 * 1024);
+        const parsed = JSON.parse(body.toString('utf8') || '{}');
+        let filePath = String(parsed.filePath || '').trim();
+        if (filePath.toLowerCase().startsWith('file://')) {
+          try {
+            const fu = new URL(filePath);
+            filePath = decodeURIComponent(fu.pathname);
+            if (process.platform === 'win32' && /^\/[a-zA-Z]:/.test(filePath)) {
+              filePath = filePath.slice(1);
+            }
+          } catch {}
+        }
+        filePath = path.resolve(filePath);
+        if (!filePath.toLowerCase().endsWith('.epub')) {
+          return sendError(res, 400, 'Only .epub files are supported');
+        }
+        if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+          return sendError(res, 404, `EPUB file not found: ${filePath}`);
+        }
+        let rec;
+        try {
+          rec = importCliEpub(filePath);
+        } catch (err) {
+          return sendError(res, 400, `Failed to parse EPUB: ${err.message}`);
+        }
+        return sendJson(res, 200, { book: rec });
       }
 
       if (pathname === '/api/books/import' && req.method === 'POST') {
@@ -379,6 +467,47 @@ function launchStandaloneWindow(url) {
   }
 }
 
+async function checkExistingServer(baseUrl) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 700);
+    const res = await fetch(`${baseUrl}/api/health`, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return false;
+    const data = await res.json();
+    return Boolean(data && data.app === 'edge-legacy-epub-reader');
+  } catch {
+    return false;
+  }
+}
+
+async function openOnExistingServer(baseUrl, epubPath, openApp) {
+  let targetUrl = baseUrl;
+  if (epubPath) {
+    try {
+      const res = await fetch(`${baseUrl}/api/books/open-local`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filePath: epubPath }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.book && data.book.id) {
+          targetUrl = `${baseUrl}/?book=${data.book.id}`;
+          console.log(`[EPUB] Opened on running server: "${data.book.title}" (${data.book.id})`);
+        }
+      }
+    } catch (e) {
+      console.error('[EPUB] Failed forwarding to running server:', e.message);
+    }
+  }
+  if (openApp) {
+    launchStandaloneWindow(targetUrl);
+  } else {
+    console.log(`[EPUB] Already running at: ${targetUrl}`);
+  }
+}
+
 if (require.main === module) {
   const args = process.argv.slice(2);
   let port = Number(process.env.PORT || 18420);
@@ -395,32 +524,38 @@ if (require.main === module) {
     }
   }
 
-  let initialBookId = null;
-  if (epubToOpen) {
-    try {
-      const rec = importCliEpub(epubToOpen);
-      if (rec) {
-        initialBookId = rec.id;
-        console.log(`[EPUB] Imported "${rec.title}" (${rec.id})`);
-      }
-    } catch (e) {
-      console.error(`[EPUB] Failed to import ${epubToOpen}:`, e.message);
+  const baseUrl = `http://127.0.0.1:${port}`;
+  checkExistingServer(baseUrl).then(running => {
+    if (running) {
+      return openOnExistingServer(baseUrl, epubToOpen, openApp);
     }
-  }
 
-  const server = createServer();
-  server.listen(port, '127.0.0.1', () => {
-    const baseUrl = `http://127.0.0.1:${port}`;
-    const targetUrl = initialBookId ? `${baseUrl}/?book=${initialBookId}` : baseUrl;
-    console.log('');
-    console.log('==============================================================');
-    console.log('  Edge Legacy EPUB Reader (Extracted EdgeHTML BookViewer)');
-    console.log(`  Listening at: ${targetUrl}`);
-    console.log('==============================================================');
-    console.log('');
-    if (openApp) {
-      launchStandaloneWindow(targetUrl);
+    let initialBookId = null;
+    if (epubToOpen) {
+      try {
+        const rec = importCliEpub(epubToOpen);
+        if (rec) {
+          initialBookId = rec.id;
+          console.log(`[EPUB] Imported "${rec.title}" (${rec.id})`);
+        }
+      } catch (e) {
+        console.error(`[EPUB] Failed to import ${epubToOpen}:`, e.message);
+      }
     }
+
+    const server = createServer();
+    server.listen(port, '127.0.0.1', () => {
+      const targetUrl = initialBookId ? `${baseUrl}/?book=${initialBookId}` : baseUrl;
+      console.log('');
+      console.log('==============================================================');
+      console.log('  Edge Legacy EPUB Reader (Extracted EdgeHTML BookViewer)');
+      console.log(`  Listening at: ${targetUrl}`);
+      console.log('==============================================================');
+      console.log('');
+      if (openApp) {
+        launchStandaloneWindow(targetUrl);
+      }
+    });
   });
 }
 

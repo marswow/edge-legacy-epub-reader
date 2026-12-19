@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edge Legacy EPUB Reader - 扩展设置</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 20px;
+      background: #f4f6f9;
+      color: #1f2328;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 10px;
+      padding: 28px 32px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+    }
+    h1 { font-size: 20px; margin: 0 0 6px; display: flex; align-items: center; gap: 10px; }
+    h1 img { width: 28px; height: 28px; }
+    .sub { color: #57606a; font-size: 13px; margin: 0 0 22px; }
+    .card {
+      border: 1px solid #e1e4e8;
+      border-radius: 8px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+    }
+    .card h2 { font-size: 15px; margin: 0 0 12px; }
+    label.row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 13.5px;
+      cursor: pointer;
+    }
+    input[type="text"], select {
+      width: 100%;
+      height: 36px;
+      padding: 0 10px;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      font-size: 13.5px;
+      margin-top: 6px;
+    }
+    .perm-box {
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .perm-box.ok { background: #e6f4ea; color: #137333; }
+    .perm-box.warn { background: #fff8c5; color: #8a5a00; }
+    .btn {
+      height: 36px;
+      padding: 0 16px;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      background: #fff;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn.primary { background: #0078d7; border-color: #0078d7; color: #fff; font-weight: 600; }
+    ol.guide { padding-left: 20px; font-size: 13px; line-height: 1.75; color: #333; margin: 0; }
+    code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+    .save-row { display: flex; align-items: center; gap: 12px; }
+    #savedMsg { font-size: 13px; color: #137333; opacity: 0; transition: opacity 0.2s; }
+    #savedMsg.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1><img src="icons/icon-48.png" alt="" /> Edge Legacy EPUB Reader 扩展设置</h1>
+    <p class="sub">配置浏览器接管本地/网页 .epub 文件的方式，以及本机原版 BookViewer 引擎服务联动。</p>
+
+    <div class="card">
+      <h2>阅读模式</h2>
+      <label class="row">
+        <input type="radio" name="openMode" value="auto" />
+        <span><strong>自动模式（推荐）</strong>：若本机服务运行中，自动导入并在原版 570KB BookViewer 引擎中打开；否则自动使用扩展内置离线引擎秒开。</span>
+      </label>
+      <label class="row">
+        <input type="radio" name="openMode" value="server" />
+        <span><strong>始终联动本机原版引擎</strong>：仅连接下面的本地服务地址打开，与桌面书架完全互通。</span>
+      </label>
+      <label class="row">
+        <input type="radio" name="openMode" value="offline" />
+        <span><strong>始终使用纯插件离线阅读</strong>：无需启动 Node 服务，进度与书签保存在浏览器扩展存储中。</span>
+      </label>
+      <div style="margin-top:12px;">
+        <div style="font-size:13px;font-weight:600;">本机服务地址</div>
+        <input id="serverUrlInput" type="text" placeholder="http://127.0.0.1:18420" />
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>文件接管权限</h2>
+      <div id="filePermBox" class="perm-box warn">正在检测「允许访问文件网址」权限…</div>
+      <label class="row">
+        <input id="interceptFileCb" type="checkbox" />
+        <span>自动接管本地打开的 <code>file:///*.epub</code> 文件</span>
+      </label>
+      <label class="row">
+        <input id="interceptWebCb" type="checkbox" />
+        <span>自动接管网页上的 <code>http(s)://.../*.epub</code> 链接</span>
+      </label>
+    </div>
+
+    <div class="card">
+      <h2>Windows 浏览器 .epub 文件关联指引</h2>
+      <ol class="guide">
+        <li>打开项目根目录，双击运行 <code>associate-browser.bat</code>（选择 Edge 或 Chrome）。</li>
+        <li>在弹出的 Windows「默认应用」设置中，将 <code>.epub</code> 默认程序选为 <strong>Edge Legacy EPUB Reader (扩展模式)</strong>。</li>
+        <li>在浏览器的扩展管理页面（<code>edge://extensions</code> 或 <code>chrome://extensions</code>）点击本扩展「详情」，打开<strong>「允许访问文件网址 (Allow access to file URLs)」</strong>。</li>
+        <li>之后在资源管理器直接双击任意 <code>.epub</code> 文件即可在浏览器中被本扩展接管阅读。</li>
+      </ol>
+    </div>
+
+    <div class="save-row">
+      <button id="saveBtn" class="btn primary" type="button">保存设置</button>
+      <span id="savedMsg">已保存</span>
+    </div>
+  </div>
+  <script src="options.js"></script>
+</body>
+</html>

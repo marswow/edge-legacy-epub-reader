@@ -122,6 +122,9 @@
         height: ${pageH}px !important;
         overflow: hidden !important;
         box-sizing: border-box !important;
+        writing-mode: horizontal-tb !important;
+        -webkit-writing-mode: horizontal-tb !important;
+        -epub-writing-mode: horizontal-tb !important;
         hyphens: auto;
         -webkit-hyphens: auto;
         --msbooks-page-width: ${colW}px;
@@ -131,6 +134,11 @@
         box-sizing: border-box;
       }
       body {
+        display: block !important;
+        position: relative !important;
+        writing-mode: horizontal-tb !important;
+        -webkit-writing-mode: horizontal-tb !important;
+        -epub-writing-mode: horizontal-tb !important;
         margin-top: 0 !important;
         margin-right: 0 !important;
         margin-bottom: 0 !important;
@@ -148,6 +156,14 @@
         overflow: visible !important;
         orphans: 2;
         widows: 2;
+      }
+      body * {
+        writing-mode: horizontal-tb !important;
+        -webkit-writing-mode: horizontal-tb !important;
+        -epub-writing-mode: horizontal-tb !important;
+      }
+      body [style*="position: fixed"], body [style*="position:fixed"] {
+        position: relative !important;
       }
       .msbooks-break-new-page {
         break-before: column !important;
@@ -177,6 +193,21 @@
         -webkit-user-select: text !important;
       }
     `;
+
+    // Neutralize stylesheet-defined `position: fixed` on top-level chapter wrappers
+    // so full-page covers/overlays cannot stay pinned over subsequent pages.
+    try {
+      const win = doc.defaultView;
+      if (win && doc.body) {
+        const children = doc.body.children;
+        for (let i = 0; i < children.length; i++) {
+          const el = children[i];
+          if (win.getComputedStyle(el).position === 'fixed') {
+            el.style.setProperty('position', 'relative', 'important');
+          }
+        }
+      }
+    } catch (_) {}
   }
 
   function isRtlDoc(doc) {
@@ -690,9 +721,15 @@
   const origRelease = origProviderProto.release;
   origProviderProto.release = function () {
     activeProviders.delete(this);
-    // Return iframe to #contentContainer before removing page wrappers so IframeFactory.destroyIframe finds it safely
+    // Return iframe to #contentContainer only if it is still live and mounted inside a wrapper
     const contentContainer = document.getElementById('contentContainer');
-    if (this._iframe && contentContainer && this._iframe.parentElement !== contentContainer) {
+    if (
+      this._iframe &&
+      !this._iframe.__edgeDestroyed &&
+      this._iframe.parentElement &&
+      contentContainer &&
+      this._iframe.parentElement !== contentContainer
+    ) {
       try {
         contentContainer.appendChild(this._iframe);
       } catch (_) {}
@@ -732,25 +769,242 @@
   };
 
   // ---------------------------------------------------------------------------
-  // 7b. Patch IframeFactory.insertRespectingOrder so newly preloaded chapter
-  //     iframes ALWAYS stay inside #contentContainer instead of being inserted
-  //     adjacent to an already-mounted live iframe inside .content-page!
+  // 7b. Patch IframeFactory & DocumentPreprocessorList:
+  //     1) Keep every chapter iframe permanently inside #contentContainer.
+  //     2) Prevent BookViewer's `iframe.src = null` bug from fetching `/Assets/null`
+  //        (HTTP 404) and re-inserting dead ghost iframes into the DOM!
+  //     3) Guard individual preprocessors so one quirky element in a real-world
+  //        EPUB never throws `AccessDenied` ("无法加载此章节。").
+  //     4) Guard `insertRespectingOrder` against stale duplicate slot entries.
   // ---------------------------------------------------------------------------
-  if (BV.IframeFactory && BV.IframeFactory.prototype) {
-    BV.IframeFactory.prototype.insertRespectingOrder = function (iframe, href) {
-      let idx = this.zt ? this.zt.findIndex(item => item.href === href) : -1;
-      this.Rt.appendChild(iframe);
-      if (idx >= 0) {
-        this.zt[idx].iframe = iframe;
+  if (BV.DocumentPreprocessorList && BV.DocumentPreprocessorList.prototype) {
+    BV.DocumentPreprocessorList.prototype.preprocess = function (doc, isLinear, mediaType) {
+      if (!this.At) return;
+      for (let i = 0; i < this.At.length; i++) {
+        const proc = this.At[i];
+        if (!proc || typeof proc.preprocess !== 'function') continue;
+        try {
+          proc.preprocess(doc, isLinear, mediaType);
+        } catch (err) {
+          console.warn('[EdgeCompat] Document preprocessor warning (ignored to keep chapter loaded):', proc.constructor && proc.constructor.name, err);
+        }
       }
     };
-    const origDestroyIframe = BV.IframeFactory.prototype.destroyIframe;
+  }
+
+  if (BV.IframeFactory && BV.IframeFactory.prototype) {
+    const origInsertIntoDom = BV.IframeFactory.prototype.insertIntoDom;
+    BV.IframeFactory.prototype.insertIntoDom = function (iframe, parentEl, href) {
+      if (!iframe || iframe.__edgeDestroyed) return;
+      return origInsertIntoDom.call(this, iframe, parentEl, href);
+    };
+
+    BV.IframeFactory.prototype.insertRespectingOrder = function (iframe, href) {
+      if (!iframe || iframe.__edgeDestroyed || !this.Rt) return;
+      if (!this.zt || !this.zt.length) {
+        this.Rt.appendChild(iframe);
+        return;
+      }
+      let prevLive = null;
+      let idx = -1;
+      for (let i = 0; i < this.zt.length; i++) {
+        if (this.zt[i].href === href) {
+          idx = i;
+          break;
+        }
+        const candidate = this.zt[i].iframe;
+        if (candidate && !candidate.__edgeDestroyed && candidate.parentElement === this.Rt) {
+          prevLive = candidate;
+        } else if (candidate && (candidate.__edgeDestroyed || !candidate.parentElement)) {
+          this.zt[i].iframe = null;
+        }
+      }
+      if (idx === -1) {
+        this.Rt.appendChild(iframe);
+        return;
+      }
+      const existing = this.zt[idx].iframe;
+      if (existing && existing !== iframe) {
+        if (existing.__edgeDestroyed || !existing.parentElement) {
+          this.zt[idx].iframe = null;
+        } else {
+          // Clean up stale duplicate iframe for the same chapter before inserting replacement
+          try {
+            existing.__edgeDestroyed = true;
+            existing.remove();
+            existing.src = 'about:blank';
+          } catch (_) {}
+          this.zt[idx].iframe = null;
+        }
+      }
+      if (prevLive) {
+        prevLive.insertAdjacentElement('afterend', iframe);
+      } else {
+        this.Rt.insertAdjacentElement('afterbegin', iframe);
+      }
+      this.zt[idx].iframe = iframe;
+    };
+
+    BV.IframeFactory.prototype.isInteractive = function (iframe) {
+      if (!iframe || iframe.__edgeDestroyed) return false;
+      try {
+        const doc = iframe.contentDocument;
+        if (!doc) return false;
+        const rs = doc.readyState;
+        if (rs !== 'interactive' && rs !== 'complete') return false;
+        // Avoid treating initial about:blank document as a loaded chapter
+        if (iframe.src && iframe.src !== 'about:blank' && doc.URL === 'about:blank') return false;
+        return true;
+      } catch (_) {
+        return false;
+      }
+    };
+
+    BV.IframeFactory.prototype.loadAsync = function (relHref, isLinear, mediaType, cancelToken, allowScroll, parentEl) {
+      const self = this;
+      let timerId = 0;
+      let settled = false;
+      const fullUrl = this.Ot + relHref;
+      const iframe = this.createIframeForMediaType(mediaType, fullUrl, allowScroll, parentEl);
+      let loadSub = null;
+      let cancelSub = null;
+
+      const clearLoadWait = () => {
+        if (loadSub) { loadSub.release(); loadSub = null; }
+        if (timerId !== 0) { clearTimeout(timerId); timerId = 0; }
+      };
+      const clearCancelSub = () => {
+        if (cancelSub) { cancelSub.release(); cancelSub = null; }
+      };
+
+      return new Promise((resolve, reject) => {
+        const finalizeResolve = () => {
+          if (settled) return;
+          if (cancelToken.isCancellationRequested() || iframe.__edgeDestroyed) {
+            clearLoadWait();
+            clearCancelSub();
+            self.destroyIframe(iframe);
+            return;
+          }
+          settled = true;
+          clearLoadWait();
+          clearCancelSub();
+          try {
+            resolve(self.processIframeLoaded(fullUrl, isLinear, mediaType, iframe, parentEl));
+          } catch (err) {
+            reject(err);
+          }
+        };
+
+        cancelSub = cancelToken.onCancelled().subscribeOnce(() => {
+          if (settled) return;
+          settled = true;
+          clearLoadWait();
+          clearCancelSub();
+          self.destroyIframe(iframe);
+        });
+
+        if (cancelToken.isCancellationRequested()) {
+          settled = true;
+          clearLoadWait();
+          clearCancelSub();
+          self.destroyIframe(iframe);
+          return;
+        }
+
+        const shortTimeout = Math.max(0, Number(this._t) || 3000);
+        const finalTimeout = Math.max(shortTimeout, Number(this.Mt) || 10000);
+
+        timerId = setTimeout(() => {
+          if (settled || cancelToken.isCancellationRequested()) {
+            clearLoadWait();
+            return;
+          }
+          if (self.isInteractive(iframe)) {
+            if (BV.Logger && BV.Logger.warn) {
+              BV.Logger.warn('Content document ' + fullUrl + ' processed after short circuit timeout', self);
+            }
+            finalizeResolve();
+            return;
+          }
+          timerId = setTimeout(() => {
+            clearLoadWait();
+            if (settled || cancelToken.isCancellationRequested()) return;
+            if (self.isInteractive(iframe)) {
+              if (BV.Logger && BV.Logger.warn) {
+                BV.Logger.warn('Content document ' + fullUrl + ' processed after final timeout', self);
+              }
+              finalizeResolve();
+            } else {
+              settled = true;
+              clearCancelSub();
+              self.destroyIframe(iframe);
+              console.error('[EdgeCompat] Chapter load timed out:', fullUrl);
+              reject(BV.IframeFactory.Timeout);
+            }
+          }, finalTimeout - shortTimeout);
+        }, shortTimeout);
+
+        if (mediaType === 2) {
+          const img = iframe.contentDocument && iframe.contentDocument.querySelector('img');
+          loadSub = BV.ImageLoading.executeWhenLoaded(img, finalizeResolve);
+        } else {
+          loadSub = BV.DomEvent.releasableAddEventListener(iframe, 'load', finalizeResolve);
+          setTimeout(() => {
+            if (settled || cancelToken.isCancellationRequested() || iframe.__edgeDestroyed) {
+              clearLoadWait();
+              return;
+            }
+            try {
+              if (iframe.src) self.insertIntoDom(iframe, parentEl, fullUrl);
+            } catch (err) {
+              console.error('[EdgeCompat] Failed inserting chapter iframe:', fullUrl, err);
+              settled = true;
+              clearLoadWait();
+              clearCancelSub();
+              self.destroyIframe(iframe);
+              reject(BV.IframeFactory.AccessDenied);
+            }
+          }, 0);
+        }
+      });
+    };
+
     BV.IframeFactory.prototype.destroyIframe = function (iframe) {
-      if (iframe && this.zt) {
+      if (!iframe) return;
+      iframe.__edgeDestroyed = true;
+      if (this.zt) {
         const idx = this.zt.findIndex(item => item.iframe === iframe);
         if (idx !== -1) this.zt[idx].iframe = null;
       }
-      return origDestroyIframe.call(this, iframe);
+      try { iframe.remove(); } catch (_) {}
+      // NEVER assign `iframe.src = null` in Chromium — that turns into HTTP 404 `/Assets/null`!
+      try { iframe.src = 'about:blank'; } catch (_) {}
+    };
+
+    const origProcessLoaded = BV.IframeFactory.prototype.processIframeLoaded;
+    BV.IframeFactory.prototype.processIframeLoaded = function (url, isLinear, mediaType, iframe, parentEl) {
+      if (!iframe || iframe.__edgeDestroyed) {
+        throw BV.IframeFactory.Timeout;
+      }
+      try {
+        return origProcessLoaded.call(this, url, isLinear, mediaType, iframe, parentEl);
+      } catch (err) {
+        console.error('[EdgeCompat] processIframeLoaded failed for', url, err);
+        throw err;
+      }
+    };
+  }
+
+  // Ensure SvgLinksPreprocessor safely ignores SVG elements without `.href.baseVal`
+  if (BV.SvgLinksPreprocessor && BV.SvgLinksPreprocessor.prototype) {
+    const origSvgNorm = BV.SvgLinksPreprocessor.prototype.normalizeHrefAttributes;
+    BV.SvgLinksPreprocessor.prototype.normalizeHrefAttributes = function (doc, baseUri) {
+      try {
+        return origSvgNorm.call(this, doc, baseUri);
+      } catch (err) {
+        console.warn('[EdgeCompat] SvgLinksPreprocessor skipped bad href:', err);
+      }
     };
   }
 
