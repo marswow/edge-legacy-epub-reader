@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edge Legacy EPUB Reader</title>
+  <link rel="icon" type="image/png" href="/Assets/MicrosoftEdgeEPUB.targetsize-48.png" />
+  <link rel="stylesheet" href="/shell/shell.css" />
+</head>
+<body class="theme-Light">
+
+  <!-- =====================================================================
+       BOOKSHELF LIBRARY VIEW
+       ===================================================================== -->
+  <div id="libraryView">
+    <header class="lib-header">
+      <div class="lib-brand">
+        <img src="/Assets/MicrosoftEdgeEPUB.targetsize-256.png" alt="EPUB" />
+        <div class="lib-brand-text">
+          <h1 data-i18n="appTitle">Edge 经典 EPUB 阅读器</h1>
+          <p data-i18n="appSubtitle">提取自 Windows 10 Legacy Edge (EdgeHTML) 原版 BookViewer 引擎</p>
+        </div>
+      </div>
+      <div class="lib-actions">
+        <button id="langToggleLibBtn" class="edge-btn" type="button">EN</button>
+        <button id="importBtn" class="edge-btn primary" type="button">
+          <span data-i18n="importEpub">导入 EPUB 电子书</span>
+        </button>
+        <input id="epubFileInput" type="file" accept=".epub,application/epub+zip" multiple class="hidden" />
+      </div>
+    </header>
+
+    <main class="lib-main">
+      <div class="lib-dropzone-banner" id="dropzoneBanner" data-i18n="dropHint">
+        将 .epub 文件拖放到此处，或点击上方按钮导入
+      </div>
+
+      <div id="libraryGrid" class="lib-grid"></div>
+
+      <div id="libraryEmpty" class="lib-empty hidden">
+        <img src="/Assets/BookLibrary/Oobe-ReadEbook.png" alt="" />
+        <h2 data-i18n="emptyLibraryTitle">书架上还没有图书</h2>
+        <p data-i18n="emptyLibraryDesc">拖入任意无 DRM 的 .epub 电子书即可使用经典 Edge 阅读体验打开。</p>
+        <button id="importEmptyBtn" class="edge-btn primary" type="button" data-i18n="importEpub">导入 EPUB 电子书</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- =====================================================================
+       READER VIEW (Hosts Extracted BookViewer + Authentic XAML Chrome)
+       ===================================================================== -->
+  <div id="readerView" class="hidden">
+    <iframe id="viewerFrame" title="BookViewer"></iframe>
+
+    <div id="topHoverZone"></div>
+    <div id="bottomHoverZone"></div>
+
+    <!-- Top Reading Bar -->
+    <header id="topBar">
+      <div class="bar-left">
+        <button id="backToLibBtn" class="chrome-icon-btn" type="button" data-i18n-title="backToLibrary">
+          <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </button>
+        <span id="readerBookTitle"></span>
+      </div>
+
+      <div class="bar-right">
+        <!-- TOC / Bookmarks / Notes Hub -->
+        <button id="hubBtn" class="chrome-icon-btn" type="button" data-i18n-title="hubTitle">
+          <svg viewBox="0 0 24 24"><path d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h12v2H3v-2z"/></svg>
+        </button>
+
+        <!-- Find in Book -->
+        <button id="searchBtn" class="chrome-icon-btn" type="button" data-i18n-title="searchTitle">
+          <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        </button>
+
+        <!-- Text Options (Aa) -->
+        <button id="customizeBtn" class="chrome-icon-btn" type="button" data-i18n-title="textOptionsTitle">
+          <svg viewBox="0 0 24 24"><path d="M2.5 19h2.2l1.15-3.2h4.3L11.3 19h2.2L9.2 7H6.8L2.5 19zm4.02-5.1L8 9.65l1.48 4.25H6.52zm12.88-1.55c-1.55 0-2.85.55-3.45 1.38l1.18 1.2c.4-.52 1.15-.95 2.02-.95 1.07 0 1.68.48 1.68 1.25v.22h-1.8c-2.2 0-3.58.95-3.58 2.55 0 1.55 1.22 2.55 2.93 2.55 1.18 0 2.02-.45 2.48-1.13h.05V19h1.85v-3.95c0-1.78-1.15-2.7-3.36-2.7zm1.43 4.53c0 .9-.78 1.55-1.85 1.55-.83 0-1.38-.38-1.38-1.03 0-.68.55-1.05 1.65-1.05h1.58v.53z"/></svg>
+        </button>
+
+        <!-- Learning Tools (Grammar Tools: Syllables / POS / Line Labels) -->
+        <button id="learningToolsBtn" class="chrome-icon-btn" type="button" data-i18n-title="learningToolsTitle">
+          <svg viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4zm0 16v-5.5l2.5 1.5 2.5-1.5V20H6zm12 0h-5v-2h5v2zm0-4h-5v-2h5v2zm0-4h-5v-2h5v2zm0-4h-5V6h5v2z"/></svg>
+        </button>
+
+        <!-- Fixed-Layout (FXL) Zoom & Spread Controls (shown automatically for FXL EPUBs) -->
+        <button id="fxlZoomOutBtn" class="chrome-icon-btn hidden" type="button" data-i18n-title="fxlZoomOut">
+          <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zM7 9h5v1H7z"/></svg>
+        </button>
+        <button id="fxlZoomInBtn" class="chrome-icon-btn hidden" type="button" data-i18n-title="fxlZoomIn">
+          <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zm2.5-5h-2V7H9v2H7v1h2v2h1v-2h2V9z"/></svg>
+        </button>
+        <button id="fxlFitBtn" class="chrome-icon-btn hidden" type="button" data-i18n-title="fxlFitToggle">
+          <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4V4zm2 2v12h12V6H6zm2 2h3v2H9v1H8V8zm8 0v3h-1v-1h-2V8h3zm-8 8v-3h1v1h2v2H8zm8 0h-3v-2h2v-1h1v3z"/></svg>
+        </button>
+        <button id="fxlPagesBtn" class="chrome-icon-btn hidden" type="button" data-i18n-title="fxlPagesToggle">
+          <svg viewBox="0 0 24 24"><path d="M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z"/></svg>
+        </button>
+
+        <!-- Read Aloud -->
+        <button id="readAloudBtn" class="chrome-icon-btn" type="button" data-i18n-title="readAloud">
+          <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+        </button>
+
+        <!-- Toggle Bookmark -->
+        <button id="bookmarkToggleBtn" class="chrome-icon-btn" type="button" data-i18n-title="bookmarkAdd">
+          <svg id="bookmarkIconOutline" viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15l-5-2.18L7 18V5h10v13z"/></svg>
+          <svg id="bookmarkIconSolid" class="hidden" viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+        </button>
+
+        <div class="bar-divider"></div>
+
+        <!-- Download / Save As -->
+        <button id="saveAsBtn" class="chrome-icon-btn" type="button" data-i18n-title="saveAs">
+          <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+        </button>
+
+        <!-- Fullscreen -->
+        <button id="fullscreenBtn" class="chrome-icon-btn" type="button" data-i18n-title="fullscreen">
+          <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+        </button>
+
+        <!-- Language Switch -->
+        <button id="langToggleReaderBtn" class="chrome-text-btn" type="button">EN</button>
+      </div>
+    </header>
+
+    <!-- Read Aloud Floating Playback Bar -->
+    <div id="readAloudBar" class="hidden">
+      <span class="readaloud-label" data-i18n="readAloud">大声朗读</span>
+      <button id="raPrevBtn" class="chrome-icon-btn" type="button" data-i18n-title="readAloudPrev">
+        <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+      </button>
+      <button id="raPlayPauseBtn" class="chrome-icon-btn" type="button" data-i18n-title="readAloudPlay">
+        <svg id="raIconPlay" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        <svg id="raIconPause" class="hidden" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+      </button>
+      <button id="raNextBtn" class="chrome-icon-btn" type="button" data-i18n-title="readAloudNext">
+        <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+      </button>
+      <button id="raSettingsBtn" class="chrome-icon-btn" type="button" data-i18n-title="readAloudSettings">
+        <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.484.484 0 0 0 14.08 2h-3.84a.484.484 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.88 8.47a.49.49 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+      </button>
+      <button id="raCloseBtn" class="chrome-icon-btn" type="button" data-i18n-title="readAloudClose">
+        <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      </button>
+    </div>
+
+    <!-- Read Aloud Settings Flyout -->
+    <aside id="readAloudSettingsPanel" class="edge-panel hidden">
+      <div class="panel-header">
+        <h3 class="panel-title" data-i18n="readAloudSettings">语音选项</h3>
+        <button id="raSettingsCloseBtn" class="panel-close-btn" type="button">&#x2715;</button>
+      </div>
+      <div class="customize-body">
+        <div>
+          <div class="opt-section-label" data-i18n="speedLabel">语速</div>
+          <div class="range-row">
+            <input id="raRateSlider" type="range" min="0.5" max="2" step="0.1" value="1" />
+            <span id="raRateValue">1.0x</span>
+          </div>
+        </div>
+        <div>
+          <div class="opt-section-label" data-i18n="voiceLabel">选择语音</div>
+          <select id="raVoiceSelect" class="opt-select"></select>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Left / Right Page Turn Chevrons -->
+    <button id="navLeftBtn" class="nav-arrow-btn" type="button" data-i18n-title="prevPage">
+      <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+    </button>
+    <button id="navRightBtn" class="nav-arrow-btn" type="button" data-i18n-title="nextPage">
+      <svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+    </button>
+
+    <!-- Bottom Seek Bar -->
+    <footer id="seekBar">
+      <div class="seek-meta-row">
+        <div class="seek-chapter-info">
+          <strong id="seekChapterName"></strong>
+          <span id="seekSubchapterName"></span>
+        </div>
+        <div class="seek-progress-meta">
+          <span id="goToPageWrap" class="goto-page-wrap hidden">
+            <input id="goToPageInput" type="text" data-i18n-placeholder="goToPagePlaceholder" placeholder="页码" />
+            <span id="goToPageTotal"></span>
+          </span>
+          <span id="seekPageLabel"></span>
+          <span id="seekPercentText">0%</span>
+        </div>
+      </div>
+      <div class="seek-slider-wrap">
+        <div id="seekTooltip" class="hidden"></div>
+        <input id="seekSlider" type="range" min="0" max="1" step="0.001" value="0" />
+      </div>
+    </footer>
+
+    <!-- Side Panel 1: Contents / Bookmarks / Notes Hub -->
+    <aside id="hubPanel" class="edge-panel hidden">
+      <div class="panel-header">
+        <h3 class="panel-title" data-i18n="hubTitle">目录、书签与笔记</h3>
+        <button class="panel-close-btn" data-close-panels type="button">&#x2715;</button>
+      </div>
+      <div class="hub-tabs">
+        <button class="hub-tab active" data-hub-tab="toc" data-i18n="tocTab" type="button">目录</button>
+        <button class="hub-tab" data-hub-tab="bookmarks" data-i18n="bookmarksTab" type="button">书签</button>
+        <button class="hub-tab" data-hub-tab="notes" data-i18n="notesTab" type="button">笔记与高亮</button>
+      </div>
+      <div id="hubTocBody" class="panel-body"></div>
+      <div id="hubBookmarksBody" class="panel-body hidden"></div>
+      <div id="hubNotesBody" class="panel-body hidden"></div>
+    </aside>
+
+    <!-- Side Panel 2: Find in Book -->
+    <aside id="searchPanel" class="edge-panel hidden">
+      <div class="panel-header">
+        <h3 class="panel-title" data-i18n="searchTitle">在书中查找</h3>
+        <button class="panel-close-btn" data-close-panels type="button">&#x2715;</button>
+      </div>
+      <div class="search-box-wrap">
+        <input id="searchInput" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="输入关键词搜索全书…" />
+        <button id="searchSubmitBtn" class="edge-btn primary" type="button" style="height:34px;padding:0 12px;">Go</button>
+      </div>
+      <div id="searchStatus" class="search-status hidden"></div>
+      <div id="searchResultsBody" class="panel-body"></div>
+    </aside>
+
+    <!-- Flyout Panel 3: Text Options (Customize) -->
+    <aside id="customizePanel" class="edge-panel flyout-compact hidden">
+      <div class="panel-header">
+        <h3 class="panel-title" data-i18n="textOptionsTitle">文本选项</h3>
+        <button class="panel-close-btn" data-close-panels type="button">&#x2715;</button>
+      </div>
+      <div class="customize-body">
+        <!-- Font Size -->
+        <div>
+          <div class="opt-section-label" data-i18n="textSize">字体大小</div>
+          <div class="btn-group-row">
+            <button id="fontDecBtn" class="opt-btn" type="button" data-i18n-title="decreaseFont" style="font-size:13px;">A-</button>
+            <button id="fontIncBtn" class="opt-btn" type="button" data-i18n-title="increaseFont" style="font-size:17px;">A+</button>
+          </div>
+        </div>
+
+        <!-- Text Spacing -->
+        <div>
+          <div class="opt-section-label" data-i18n="textSpacing">文本间距</div>
+          <div class="btn-group-row">
+            <button id="spacingOffBtn" class="opt-btn" type="button" data-i18n="spacingNormal">标准</button>
+            <button id="spacingOnBtn" class="opt-btn" type="button" data-i18n="spacingWide">宽松</button>
+          </div>
+        </div>
+
+        <!-- Font Family -->
+        <div>
+          <div class="opt-section-label" data-i18n="fontFamily">字体</div>
+          <select id="fontFamilySelect" class="opt-select"></select>
+        </div>
+
+        <!-- Page Layout (Auto / 1 Page / 2 Pages) -->
+        <div>
+          <div class="opt-section-label" data-i18n="pageLayout">页面布局</div>
+          <div class="btn-group-row">
+            <button class="opt-btn" data-layout-mode="auto" data-i18n="layoutAuto" type="button">自动</button>
+            <button class="opt-btn" data-layout-mode="1" data-i18n="layoutOne" type="button">单页</button>
+            <button class="opt-btn" data-layout-mode="2" data-i18n="layoutTwo" type="button">双页</button>
+          </div>
+        </div>
+
+        <!-- Page Theme -->
+        <div>
+          <div class="opt-section-label" data-i18n="pageTheme">页面主题</div>
+          <div class="theme-swatches" id="mainThemeSwatches">
+            <button class="theme-swatch" data-theme="Light" style="background:#ffffff;color:#111;" title="Light" type="button">A</button>
+            <button class="theme-swatch" data-theme="Sepia" style="background:#f9f5e8;color:#3b3222;" title="Sepia" type="button">A</button>
+            <button class="theme-swatch" data-theme="Gray" style="background:#e6e6e6;color:#111;" title="Gray" type="button">A</button>
+            <button class="theme-swatch" data-theme="Black" style="background:#2b2b2b;color:#f5f5f5;" title="Dark" type="button">A</button>
+          </div>
+          <div class="opt-section-label" style="margin-top:12px;" data-i18n="moreThemes">学习工具护眼色</div>
+          <div class="theme-swatch-mini-grid" id="pastelThemeSwatches">
+            <button class="theme-swatch-mini" data-theme="Lightyellow" style="background:#eceb8b;" title="Light Yellow" type="button"></button>
+            <button class="theme-swatch-mini" data-theme="Lightgreen" style="background:#a5da90;" title="Light Green" type="button"></button>
+            <button class="theme-swatch-mini" data-theme="Lightteal" style="background:#94e2be;" title="Light Teal" type="button"></button>
+            <button class="theme-swatch-mini" data-theme="Skyblue" style="background:#a3cfe4;" title="Sky Blue" type="button"></button>
+            <button class="theme-swatch-mini" data-theme="Lavender" style="background:#d1bfeb;" title="Lavender" type="button"></button>
+            <button class="theme-swatch-mini" data-theme="Apricot" style="background:#f1bfa9;" title="Apricot" type="button"></button>
+            <button class="theme-swatch-mini" data-theme="Rose" style="background:#febaba;" title="Rose" type="button"></button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Flyout Panel 4: Learning Tools (Syllables & Parts of Speech) -->
+    <aside id="learningToolsPanel" class="edge-panel flyout-compact hidden">
+      <div class="panel-header">
+        <h3 class="panel-title" data-i18n="learningToolsTitle">学习工具</h3>
+        <button class="panel-close-btn" data-close-panels type="button">&#x2715;</button>
+      </div>
+      <div class="customize-body">
+        <div>
+          <div class="opt-section-label" data-i18n="grammarTools">语法工具</div>
+          <div class="toggle-row">
+            <span data-i18n="syllablesLabel">音节拆分 (syl·la·bles)</span>
+            <button id="ltSyllablesBtn" class="switch-btn" type="button" aria-pressed="false"></button>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-row-left">
+              <span class="pos-color-badge" id="ltNounColorDot" style="background:#b639d8;" title="Change color"></span>
+              <span data-i18n="nounsLabel">名词 (Nouns)</span>
+            </div>
+            <button id="ltNounsBtn" class="switch-btn" type="button" aria-pressed="false"></button>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-row-left">
+              <span class="pos-color-badge" id="ltVerbColorDot" style="background:#d82904;" title="Change color"></span>
+              <span data-i18n="verbsLabel">动词 (Verbs)</span>
+            </div>
+            <button id="ltVerbsBtn" class="switch-btn" type="button" aria-pressed="false"></button>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-row-left">
+              <span class="pos-color-badge" id="ltAdjColorDot" style="background:#008923;" title="Change color"></span>
+              <span data-i18n="adjectivesLabel">形容词 (Adjectives)</span>
+            </div>
+            <button id="ltAdjBtn" class="switch-btn" type="button" aria-pressed="false"></button>
+          </div>
+          <div class="toggle-row">
+            <span data-i18n="showLabelsLabel">显示词性标签 (n / v / adj)</span>
+            <button id="ltLabelsBtn" class="switch-btn" type="button" aria-pressed="false"></button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Text Selection Context Menu -->
+    <div id="selectionMenu" class="hidden">
+      <button class="sel-dot-btn" data-hl="Yellow" data-i18n-title="highlightYellow" type="button"><span class="sel-dot" style="background:#f8e71c;"></span></button>
+      <button class="sel-dot-btn" data-hl="Green" data-i18n-title="highlightGreen" type="button"><span class="sel-dot" style="background:#26e600;"></span></button>
+      <button class="sel-dot-btn" data-hl="Blue" data-i18n-title="highlightBlue" type="button"><span class="sel-dot" style="background:#44c8f5;"></span></button>
+      <button class="sel-dot-btn" data-hl="Pink" data-i18n-title="highlightPink" type="button"><span class="sel-dot" style="background:#ec008c;"></span></button>
+      <button id="selClearHlBtn" class="sel-action-btn hidden" data-hl="None" data-i18n-title="highlightClear" type="button">&#x2715;</button>
+      <div class="sel-sep"></div>
+      <button id="selUnderlineBtn" class="sel-action-btn" data-i18n-title="underline" type="button"><u>U</u></button>
+      <button id="selNoteBtn" class="sel-action-btn" data-i18n-title="addNote" type="button">&#x270E;</button>
+      <button id="selShareBtn" class="sel-action-btn" data-i18n-title="shareQuote" type="button">&#x21AA;</button>
+      <div class="sel-sep"></div>
+      <button id="selCopyBtn" class="sel-action-btn" data-i18n="copyText" type="button">复制</button>
+    </div>
+
+    <!-- Sticky Note Editor Dialog -->
+    <div id="stickyNoteDialog" class="hidden">
+      <div class="sticky-header">
+        <strong data-i18n="stickyNoteTitle">批注笔记</strong>
+        <div class="sticky-colors" id="stickyColorPicker">
+          <button class="sel-dot-btn" data-note-color="Yellow" type="button"><span class="sel-dot" style="background:#f8e71c;"></span></button>
+          <button class="sel-dot-btn" data-note-color="Green" type="button"><span class="sel-dot" style="background:#26e600;"></span></button>
+          <button class="sel-dot-btn" data-note-color="Blue" type="button"><span class="sel-dot" style="background:#44c8f5;"></span></button>
+          <button class="sel-dot-btn" data-note-color="Pink" type="button"><span class="sel-dot" style="background:#ec008c;"></span></button>
+        </div>
+        <button id="stickyCloseBtn" class="panel-close-btn" type="button">&#x2715;</button>
+      </div>
+      <textarea id="stickyNoteText" data-i18n-placeholder="stickyNotePlaceholder" placeholder="在此输入你的阅读笔记…"></textarea>
+      <div class="sticky-footer">
+        <div class="sticky-nav-group">
+          <button id="stickyPrevBtn" class="edge-btn" type="button" style="height:30px;padding:0 8px;" data-i18n-title="prevNote">&lsaquo;</button>
+          <button id="stickyNextBtn" class="edge-btn" type="button" style="height:30px;padding:0 8px;" data-i18n-title="nextNote">&rsaquo;</button>
+          <button id="stickyDeleteBtn" class="edge-btn" type="button" style="height:30px;padding:0 10px;color:#c42b1c;" data-i18n="delete">删除</button>
+        </div>
+        <button id="stickySaveBtn" class="edge-btn primary" type="button" style="height:30px;padding:0 14px;" data-i18n="save">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script src="/shell/i18n.js"></script>
+  <script src="/shell/nlx-local.js"></script>
+  <script src="/shell/book-controller.js"></script>
+  <script src="/shell/app.js"></script>
+</body>
+</html>

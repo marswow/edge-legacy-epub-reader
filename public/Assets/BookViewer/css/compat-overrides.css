@@ -1,0 +1,272 @@
+/*
+ * Chromium / Modern Browser Compatibility Overrides for Legacy Edge BookViewer
+ * Preserves the original bookviewer.css unmodified and supplies modern equivalents
+ * for -ms- prefixed properties and multi-column iframe hosting.
+ */
+
+html, body {
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.icon,
+.page-wrapper .page-header,
+.page-wrapper .page-footer,
+[class*="msbooks-annotation-preview-"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Hide scrollbars on #bookViewport (modern equivalent of -ms-overflow-style: none) */
+#bookViewport {
+  overflow-x: hidden !important;
+  overflow-y: hidden !important;
+  scrollbar-width: none;
+}
+#bookViewport::-webkit-scrollbar {
+  display: none;
+}
+
+/*
+ * Keep chapter iframes permanently inside #contentContainer (never reparented,
+ * so the browser NEVER reloads them and all injected bookcontent.css, themes,
+ * highlights, and DOM event listeners remain 100% intact!).
+ * Inactive iframes stay offscreen at exact layout dimensions; active iframes
+ * are positioned pixel-accurately over the visible .content-page rect(s).
+ */
+#contentContainer {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  clip: auto !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+  z-index: 10 !important;
+}
+
+#contentContainer > iframe.msbooks-live-iframe {
+  position: fixed !important;
+  left: -25000px;
+  top: 0;
+  border: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent;
+  display: block;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#contentContainer > iframe.msbooks-live-iframe.msbooks-visible-iframe {
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+/* Match bookviewer.css dark theme inversion on live iframes */
+:root.msbooks-theme-dark #contentContainer > iframe.msbooks-live-iframe.msbooks-visible-iframe {
+  filter: hue-rotate(180deg) invert(100%);
+}
+
+/* Keep non-reflowable/hidden computeProgressContainer iframes offscreen */
+#contentContainer > iframe:not(.msbooks-live-iframe) {
+  position: fixed !important;
+  left: -25000px !important;
+  top: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/*
+ * Because #bookViewport uses overflow-x: hidden in Chromium (instead of EdgeHTML's
+ * scroll-snap viewport scrolled to scrollLeft = clientWidth), shift the slot stage
+ * left by 100% so page-slot2 (and page-slot3 in 2-page mode) sit squarely inside
+ * #bookViewport [0% .. 100%]!
+ */
+#bookViewport.msbooks-chromium-stage .page-slot0 {
+  transform: translateX(-100%);
+}
+#bookViewport.msbooks-chromium-stage .page-slot1 {
+  transform: translateX(0%);
+}
+#bookViewport.msbooks-chromium-stage .page-slot2 {
+  transform: translateX(0%);
+  z-index: 22;
+}
+#bookViewport.msbooks-chromium-stage .page-slot3 {
+  transform: translateX(100%);
+  z-index: 20;
+}
+#bookViewport.msbooks-chromium-stage .page-slot4 {
+  transform: translateX(100%);
+}
+#bookViewport.msbooks-chromium-stage .page-slot5 {
+  transform: translateX(200%);
+}
+
+.display-2pages #bookViewport.msbooks-chromium-stage .page-slot0 {
+  transform: translateX(-200%);
+}
+.display-2pages #bookViewport.msbooks-chromium-stage .page-slot1 {
+  transform: translateX(-100%);
+}
+.display-2pages #bookViewport.msbooks-chromium-stage .page-slot2 {
+  transform: translateX(0%);
+  z-index: 22;
+}
+.display-2pages #bookViewport.msbooks-chromium-stage .page-slot3 {
+  transform: translateX(100%);
+  z-index: 20;
+}
+.display-2pages #bookViewport.msbooks-chromium-stage .page-slot4 {
+  transform: translateX(200%);
+}
+.display-2pages #bookViewport.msbooks-chromium-stage .page-slot5 {
+  transform: translateX(300%);
+}
+
+/* Slot placeholders shifted by -100% to align with slots */
+#bookViewport.msbooks-chromium-stage .slot-placeholder0 { left: -100%; }
+#bookViewport.msbooks-chromium-stage .slot-placeholder1 { left: -50%; }
+#bookViewport.msbooks-chromium-stage .slot-placeholder2 { left: 0%; }
+#bookViewport.msbooks-chromium-stage .slot-placeholder3 { left: 50%; }
+#bookViewport.msbooks-chromium-stage .slot-placeholder4 { left: 100%; }
+#bookViewport.msbooks-chromium-stage .slot-placeholder5 { left: 150%; }
+
+/* Page turn animation overrides aligned to shifted stage */
+:root:not(.msbooks-rtl):not(.msbooks-fixed):not(.msbooks-two-rows) > :not(.display-2pages) #bookViewport.msbooks-chromium-stage.page-lift-center-spread-animation .page-slot2 {
+  transform: translateX(-100%);
+  transition: transform var(--page-lift-animation-duration) ease-in-out;
+}
+:root:not(.msbooks-rtl):not(.msbooks-fixed):not(.msbooks-two-rows) > :not(.display-2pages) #bookViewport.msbooks-chromium-stage.page-lift-center-spread-animation .page-slot4 {
+  transform: translateX(0%);
+}
+:root:not(.msbooks-rtl):not(.msbooks-fixed):not(.msbooks-two-rows) > :not(.display-2pages) #bookViewport.msbooks-chromium-stage.page-lift-left-spread-animation .page-slot0 {
+  transform: translateX(0%);
+  transition: transform var(--page-lift-animation-duration) ease-in-out;
+}
+:root:not(.msbooks-rtl):not(.msbooks-fixed):not(.msbooks-two-rows) > .display-2pages #bookViewport.msbooks-chromium-stage.page-lift-center-spread-animation .page-slot2 {
+  transform: translateX(-200%);
+  transition: transform var(--page-lift-animation-duration) ease-in-out;
+}
+:root:not(.msbooks-rtl):not(.msbooks-fixed):not(.msbooks-two-rows) > .display-2pages #bookViewport.msbooks-chromium-stage.page-lift-center-spread-animation .page-slot3 {
+  transform: translateX(-100%);
+  transition: transform var(--page-lift-animation-duration) ease-in-out;
+}
+:root:not(.msbooks-rtl):not(.msbooks-fixed):not(.msbooks-two-rows) > .display-2pages #bookViewport.msbooks-chromium-stage.page-lift-center-spread-animation .page-slot4 {
+  transform: translateX(0%);
+}
+:root:not(.msbooks-rtl):not(.msbooks-fixed):not(.msbooks-two-rows) > .display-2pages #bookViewport.msbooks-chromium-stage.page-lift-center-spread-animation .page-slot5 {
+  transform: translateX(100%);
+}
+:root:not(.msbooks-rtl):not(.msbooks-fixed):not(.msbooks-two-rows) > .display-2pages #bookViewport.msbooks-chromium-stage.page-lift-left-spread-animation .page-slot0 {
+  transform: translateX(0%);
+  transition: transform var(--page-lift-animation-duration) ease-in-out;
+}
+:root:not(.msbooks-rtl):not(.msbooks-fixed):not(.msbooks-two-rows) > .display-2pages #bookViewport.msbooks-chromium-stage.page-lift-left-spread-animation .page-slot1 {
+  transform: translateX(100%);
+  transition: transform var(--page-lift-animation-duration) ease-in-out;
+}
+
+/* Content page hosting live multi-column iframe */
+.content-page {
+  clip: auto !important;
+  overflow: hidden;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.content-page.msbooks-span-two-pages {
+  overflow: visible !important;
+}
+.content-page > iframe.msbooks-live-iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent;
+  display: block;
+}
+
+/* Ensure right-page header/footer remain above spanned left iframe */
+.page-wrapper .page-header,
+.page-wrapper .page-footer {
+  z-index: 26;
+}
+
+/* Smooth subtle fade when switching spreads */
+#bookViewport.msbooks-turn-fade {
+  transition: opacity 140ms ease-out;
+}
+
+/* Fixed layout pages in Chromium */
+:root.msbooks-fixed #bookViewportWrapper {
+  z-index: 15;
+}
+:root.msbooks-fixed .content-page.fixed-layout {
+  overflow: auto !important;
+  scrollbar-width: thin;
+}
+.content-page.fixed-in-reflowable-layout {
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.content-page.fixed-in-reflowable-layout iframe {
+  border: none;
+  display: block;
+}
+
+/* Ensure modal popup (image / SVG / table / footnote) always renders above live iframes */
+#popupContainer {
+  z-index: 6000 !important;
+}
+#notePreviewContainer {
+  z-index: 2500 !important;
+}
+#commandsContainer {
+  z-index: 2000 !important;
+}
+
+/* Subtle center book spine divider in 2-page spread mode */
+.display-2pages #bookViewport.msbooks-chromium-stage::after {
+  content: "";
+  position: absolute;
+  top: 48px;
+  bottom: 56px;
+  left: 50%;
+  width: 1px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(0, 0, 0, 0.08) 12%,
+    rgba(0, 0, 0, 0.1) 50%,
+    rgba(0, 0, 0, 0.08) 88%,
+    transparent
+  );
+  pointer-events: none;
+  z-index: 28;
+}
+:root.msbooks-theme-dark .display-2pages #bookViewport.msbooks-chromium-stage::after {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(255, 255, 255, 0.08) 12%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0.08) 88%,
+    transparent
+  );
+}
+
+/* Make left/right edge click zones nicely responsive and non-intrusive */
+.flipview-button {
+  cursor: pointer;
+  z-index: 30;
+}
+.flipview-button[disabled] {
+  pointer-events: none;
+  cursor: default;
+}

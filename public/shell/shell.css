@@ -1,0 +1,1368 @@
+/* ==========================================================================
+   Legacy Microsoft Edge (Windows 10 Fluent / UWP XAML) Reader Chrome & Library
+   Uses authentic extracted ReadMDL2.ttf & BrowserMDL.ttf icon fonts
+   ========================================================================== */
+
+@font-face {
+  font-family: "EdgeReadMDL2";
+  src: url("/Assets/Fonts/ReadMDL2.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "EdgeBrowserMDL2";
+  src: url("/Assets/Fonts/BrowserMDL.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+
+:root {
+  --edge-accent: #0078d7;
+  --edge-accent-hover: #106ebe;
+  --edge-accent-active: #005a9e;
+
+  --chrome-bg: rgba(242, 242, 242, 0.94);
+  --chrome-panel-bg: rgba(248, 248, 248, 0.97);
+  --chrome-border: rgba(0, 0, 0, 0.12);
+  --chrome-fg: #1a1a1a;
+  --chrome-fg-muted: #5c5c5c;
+  --chrome-hover: rgba(0, 0, 0, 0.08);
+  --chrome-active: rgba(0, 0, 0, 0.14);
+  --chrome-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  --canvas-bg: #ffffff;
+}
+
+/* Theme-adaptive XAML chrome matching Legacy Edge's exact theme palettes */
+body.theme-Sepia {
+  --chrome-bg: rgba(237, 233, 220, 0.95);
+  --chrome-panel-bg: rgba(244, 240, 228, 0.98);
+  --chrome-border: rgba(90, 75, 45, 0.16);
+  --chrome-fg: #2b261d;
+  --chrome-fg-muted: #665d4d;
+  --canvas-bg: #f9f5e8;
+}
+
+body.theme-Gray {
+  --chrome-bg: rgba(219, 219, 219, 0.95);
+  --chrome-panel-bg: rgba(226, 226, 226, 0.98);
+  --chrome-border: rgba(0, 0, 0, 0.15);
+  --chrome-fg: #1a1a1a;
+  --chrome-fg-muted: #525252;
+  --canvas-bg: #e6e6e6;
+}
+
+body.theme-Black {
+  --chrome-bg: rgba(36, 36, 36, 0.95);
+  --chrome-panel-bg: rgba(43, 43, 43, 0.98);
+  --chrome-border: rgba(255, 255, 255, 0.14);
+  --chrome-fg: #f2f2f2;
+  --chrome-fg-muted: #b0b0b0;
+  --chrome-hover: rgba(255, 255, 255, 0.1);
+  --chrome-active: rgba(255, 255, 255, 0.18);
+  --chrome-shadow: 0 10px 32px rgba(0, 0, 0, 0.55);
+  --canvas-bg: #2b2b2b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  background: var(--canvas-bg);
+  color: var(--chrome-fg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==========================================================================
+   BOOKSHELF VIEW (Legacy Edge "Books" Hub)
+   ========================================================================== */
+#libraryView {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #f5f5f5;
+  color: #1a1a1a;
+  z-index: 100;
+}
+
+.lib-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 32px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e2e2;
+  gap: 16px;
+}
+
+.lib-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.lib-brand img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+
+.lib-brand-text h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: #1a1a1a;
+  line-height: 1.25;
+}
+
+.lib-brand-text p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #666;
+}
+
+.lib-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.edge-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  background: #e6e6e6;
+  color: #1a1a1a;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms;
+}
+
+.edge-btn:hover {
+  background: #dadada;
+  border-color: rgba(0, 0, 0, 0.15);
+}
+
+.edge-btn.primary {
+  background: var(--edge-accent);
+  color: #ffffff;
+}
+
+.edge-btn.primary:hover {
+  background: var(--edge-accent-hover);
+}
+
+.edge-btn.primary:active {
+  background: var(--edge-accent-active);
+}
+
+.lib-main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px 32px 48px;
+  position: relative;
+}
+
+.lib-dropzone-banner {
+  border: 1.5px dashed #c2c2c2;
+  background: #fafafa;
+  padding: 14px 20px;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #555;
+  transition: border-color 150ms, background 150ms, color 150ms;
+}
+
+#libraryView.drag-over .lib-dropzone-banner {
+  border-color: var(--edge-accent);
+  background: rgba(0, 120, 215, 0.08);
+  color: var(--edge-accent);
+}
+
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  gap: 24px 22px;
+}
+
+.book-card {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid #e4e4e4;
+  cursor: pointer;
+  position: relative;
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.book-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+  border-color: #c5c5c5;
+}
+
+.book-cover-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  background: linear-gradient(145deg, #2b579a 0%, #1d3c6a 100%);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.book-cover-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.book-cover-fallback {
+  padding: 18px 14px;
+  text-align: center;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+}
+
+.book-cover-fallback-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.book-cover-fallback-author {
+  font-size: 11px;
+  opacity: 0.82;
+}
+
+.book-progress-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.book-progress-fill {
+  height: 100%;
+  background: var(--edge-accent);
+}
+
+.book-delete-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: rgba(0, 0, 0, 0.58);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms, background 120ms;
+}
+
+.book-card:hover .book-delete-btn {
+  opacity: 1;
+}
+
+.book-delete-btn:hover {
+  background: #c42b1c;
+}
+
+.book-meta {
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.book-meta-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1a1a1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.book-meta-author {
+  font-size: 12px;
+  color: #666;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.book-meta-foot {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #777;
+}
+
+.lib-empty {
+  max-width: 440px;
+  margin: 60px auto;
+  text-align: center;
+  color: #555;
+}
+
+.lib-empty img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  opacity: 0.9;
+  margin-bottom: 12px;
+}
+
+.lib-empty h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 500;
+  color: #222;
+}
+
+.lib-empty p {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+/* ==========================================================================
+   READER VIEW (Authentic Legacy Edge XAML Chrome + BookViewer Host)
+   ========================================================================== */
+#readerView {
+  position: fixed;
+  inset: 0;
+  background: var(--canvas-bg);
+  overflow: hidden;
+}
+
+#viewerFrame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+}
+
+/* Hover zones to reveal top & bottom bars smoothly like Legacy Edge */
+#topHoverZone {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 16px;
+  z-index: 38;
+}
+
+#bottomHoverZone {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 18px;
+  z-index: 38;
+}
+
+/* Top Reading Bar */
+#topBar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  background: var(--chrome-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--chrome-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  z-index: 50;
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 160ms ease;
+}
+
+#topBar.visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.bar-left, .bar-right {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  gap: 2px;
+}
+
+.bar-left {
+  min-width: 0;
+  flex: 1;
+}
+
+#readerBookTitle {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--chrome-fg);
+  margin-left: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chrome-icon-btn {
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--chrome-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  transition: background 100ms, color 100ms;
+}
+
+.chrome-icon-btn:hover {
+  background: var(--chrome-hover);
+}
+
+.chrome-icon-btn:active {
+  background: var(--chrome-active);
+}
+
+.chrome-icon-btn.active {
+  color: var(--edge-accent);
+  background: rgba(0, 120, 215, 0.12);
+}
+
+.chrome-icon-btn.active::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--edge-accent);
+}
+
+.chrome-icon-btn[disabled] {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.chrome-icon-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.chrome-text-btn {
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--chrome-fg);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chrome-text-btn:hover {
+  background: var(--chrome-hover);
+}
+
+.bar-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--chrome-border);
+  margin: 0 4px;
+}
+
+/* Read Aloud Floating Bar (Legacy Edge Style) */
+#readAloudBar {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 44px;
+  background: var(--chrome-panel-bg);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--chrome-border);
+  box-shadow: var(--chrome-shadow);
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  gap: 2px;
+  z-index: 65;
+}
+
+#readAloudBar .chrome-icon-btn {
+  width: 38px;
+  height: 36px;
+}
+
+.readaloud-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 0 10px 0 8px;
+  color: var(--chrome-fg-muted);
+}
+
+/* Left / Right Edge Navigation Chevron Buttons */
+.nav-arrow-btn {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 76px;
+  border: none;
+  background: var(--chrome-bg);
+  color: var(--chrome-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 42;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, background 120ms ease;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+}
+
+.nav-arrow-btn.visible {
+  opacity: 0.85;
+  pointer-events: auto;
+}
+
+.nav-arrow-btn.visible:hover {
+  opacity: 1;
+  background: var(--chrome-panel-bg);
+}
+
+.nav-arrow-btn[disabled] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+#navLeftBtn {
+  left: 0;
+}
+
+#navRightBtn {
+  right: 0;
+}
+
+.nav-arrow-btn svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+/* Bottom Seek Bar (Exact Legacy Edge Progress Scrubber) */
+#seekBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  min-height: 62px;
+  background: var(--chrome-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--chrome-border);
+  padding: 8px 28px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 50;
+  transform: translateY(100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 160ms ease;
+}
+
+#seekBar.visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.seek-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--chrome-fg-muted);
+}
+
+.seek-chapter-info {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.seek-chapter-info strong {
+  color: var(--chrome-fg);
+  font-weight: 600;
+}
+
+.seek-progress-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.seek-slider-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 22px;
+}
+
+#seekSlider {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  height: 3px;
+  background: var(--chrome-border);
+  outline: none;
+  cursor: pointer;
+}
+
+#seekSlider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--edge-accent);
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  transition: transform 100ms;
+}
+
+#seekSlider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+#seekTooltip {
+  position: absolute;
+  bottom: 28px;
+  transform: translateX(-50%);
+  background: var(--chrome-panel-bg);
+  color: var(--chrome-fg);
+  border: 1px solid var(--chrome-border);
+  box-shadow: var(--chrome-shadow);
+  padding: 5px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   FLYOUT / SIDE PANELS (Authentic Legacy Edge Right-side Flyouts)
+   ========================================================================== */
+.edge-panel {
+  position: fixed;
+  top: 48px;
+  right: 0;
+  bottom: 0;
+  width: 340px;
+  max-width: 92vw;
+  background: var(--chrome-panel-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-left: 1px solid var(--chrome-border);
+  box-shadow: var(--chrome-shadow);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+}
+
+.edge-panel.flyout-compact {
+  bottom: auto;
+  max-height: calc(100vh - 60px);
+  border-bottom: 1px solid var(--chrome-border);
+  right: 8px;
+  top: 52px;
+  width: 320px;
+  border: 1px solid var(--chrome-border);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 10px 18px;
+  border-bottom: 1px solid var(--chrome-border);
+}
+
+.panel-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.panel-close-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--chrome-fg);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.panel-close-btn:hover {
+  background: var(--chrome-hover);
+}
+
+/* Hub 3-tab Pivot (Contents / Bookmarks / Notes) */
+.hub-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--chrome-border);
+  padding: 0 12px;
+  gap: 4px;
+}
+
+.hub-tab {
+  flex: 1;
+  height: 40px;
+  border: none;
+  background: transparent;
+  color: var(--chrome-fg-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  position: relative;
+}
+
+.hub-tab:hover {
+  color: var(--chrome-fg);
+}
+
+.hub-tab.active {
+  color: var(--edge-accent);
+  font-weight: 600;
+}
+
+.hub-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--edge-accent);
+}
+
+.panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 0;
+}
+
+.panel-empty {
+  padding: 36px 24px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--chrome-fg-muted);
+  line-height: 1.6;
+}
+
+/* TOC Items */
+.toc-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 18px;
+  cursor: pointer;
+  font-size: 13.5px;
+  line-height: 1.4;
+  border-left: 3px solid transparent;
+}
+
+.toc-item:hover {
+  background: var(--chrome-hover);
+}
+
+.toc-item.active {
+  border-left-color: var(--edge-accent);
+  color: var(--edge-accent);
+  font-weight: 600;
+  background: rgba(0, 120, 215, 0.08);
+}
+
+.toc-item-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toc-item-progress {
+  font-size: 11px;
+  color: var(--chrome-fg-muted);
+  flex-shrink: 0;
+}
+
+/* Bookmark & Annotation Items */
+.list-card {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--chrome-border);
+  cursor: pointer;
+  transition: background 100ms;
+}
+
+.list-card:hover {
+  background: var(--chrome-hover);
+}
+
+.list-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.list-card-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  flex: 1;
+  word-break: break-word;
+}
+
+.list-card-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.mini-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: var(--chrome-fg-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mini-btn:hover {
+  background: var(--chrome-active);
+  color: var(--chrome-fg);
+}
+
+.list-card-sub {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--chrome-fg-muted);
+}
+
+.note-quote {
+  font-size: 13px;
+  line-height: 1.45;
+  padding-left: 10px;
+  border-left: 3px solid #f8e71c;
+  margin-bottom: 6px;
+  word-break: break-word;
+}
+
+.note-quote.color-Yellow { border-left-color: #e6d100; }
+.note-quote.color-Green { border-left-color: #20bf00; }
+.note-quote.color-Blue { border-left-color: #22b3e6; }
+.note-quote.color-Pink { border-left-color: #ec008c; }
+.note-quote.color-None { border-left-color: #e03a3a; }
+
+.note-body-preview {
+  font-size: 12.5px;
+  color: var(--chrome-fg);
+  background: var(--chrome-hover);
+  padding: 6px 8px;
+  margin-top: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Search Panel */
+.search-box-wrap {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--chrome-border);
+  display: flex;
+  gap: 6px;
+}
+
+#searchInput {
+  flex: 1;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--chrome-border);
+  background: var(--canvas-bg);
+  color: var(--chrome-fg);
+  font-size: 13.5px;
+  outline: none;
+}
+
+#searchInput:focus {
+  border-color: var(--edge-accent);
+}
+
+.search-status {
+  padding: 6px 16px;
+  font-size: 12px;
+  color: var(--chrome-fg-muted);
+  border-bottom: 1px solid var(--chrome-border);
+}
+
+.search-result-item {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--chrome-border);
+  font-size: 13px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.search-result-item:hover {
+  background: var(--chrome-hover);
+}
+
+.search-result-item.active {
+  background: rgba(0, 120, 215, 0.14);
+}
+
+.search-match {
+  background: rgba(255, 214, 0, 0.55);
+  color: inherit;
+  font-weight: 600;
+  padding: 0 1px;
+}
+
+/* Text Options (Customize) Panel */
+.customize-body {
+  padding: 14px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.opt-section-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--chrome-fg-muted);
+  margin-bottom: 8px;
+}
+
+.btn-group-row {
+  display: flex;
+  gap: 8px;
+}
+
+.opt-btn {
+  flex: 1;
+  height: 36px;
+  border: 1px solid var(--chrome-border);
+  background: transparent;
+  color: var(--chrome-fg);
+  font-size: 13.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 100ms, border-color 100ms;
+}
+
+.opt-btn:hover {
+  background: var(--chrome-hover);
+}
+
+.opt-btn.active {
+  border-color: var(--edge-accent);
+  background: rgba(0, 120, 215, 0.14);
+  color: var(--edge-accent);
+  font-weight: 600;
+}
+
+.opt-btn[disabled] {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.opt-select {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--chrome-border);
+  background: var(--canvas-bg);
+  color: var(--chrome-fg);
+  font-size: 13.5px;
+  outline: none;
+}
+
+.opt-select:focus {
+  border-color: var(--edge-accent);
+}
+
+/* Iconic Legacy Edge Circular Theme Swatches */
+.theme-swatches {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.theme-swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid rgba(128, 128, 128, 0.35);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  transition: transform 120ms, box-shadow 120ms;
+  position: relative;
+}
+
+.theme-swatch:hover {
+  transform: scale(1.08);
+}
+
+.theme-swatch.active {
+  border-color: var(--edge-accent);
+  box-shadow: 0 0 0 2px var(--edge-accent);
+}
+
+.theme-swatch-mini-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.theme-swatch-mini {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+}
+
+.theme-swatch-mini.active {
+  border-color: var(--edge-accent);
+  box-shadow: 0 0 0 2px var(--edge-accent);
+}
+
+/* ==========================================================================
+   SELECTION CONTEXT MENU (Legacy Edge Highlight / Underline / Note / Copy)
+   ========================================================================== */
+#selectionMenu {
+  position: fixed;
+  z-index: 80;
+  background: var(--chrome-panel-bg);
+  border: 1px solid var(--chrome-border);
+  box-shadow: var(--chrome-shadow);
+  padding: 5px 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transform: translate(-50%, -100%);
+}
+
+.sel-dot-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+}
+
+.sel-dot-btn:hover {
+  background: var(--chrome-hover);
+}
+
+.sel-dot-btn.active {
+  outline: 2px solid var(--edge-accent);
+}
+
+.sel-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.sel-action-btn {
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: var(--chrome-fg);
+  font-size: 12.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 3px;
+}
+
+.sel-action-btn:hover {
+  background: var(--chrome-hover);
+}
+
+.sel-action-btn.active {
+  color: var(--edge-accent);
+  font-weight: 600;
+}
+
+.sel-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--chrome-border);
+  margin: 0 2px;
+}
+
+/* ==========================================================================
+   STICKY NOTE EDITOR CARD
+   ========================================================================== */
+#stickyNoteDialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 360px;
+  max-width: 92vw;
+  background: var(--chrome-panel-bg);
+  border: 1px solid var(--chrome-border);
+  box-shadow: var(--chrome-shadow);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+}
+
+.sticky-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--chrome-border);
+}
+
+.sticky-colors {
+  display: flex;
+  gap: 6px;
+}
+
+#stickyNoteText {
+  width: 100%;
+  min-height: 140px;
+  padding: 12px 14px;
+  border: none;
+  resize: vertical;
+  background: var(--canvas-bg);
+  color: var(--chrome-fg);
+  font-size: 14px;
+  line-height: 1.55;
+  outline: none;
+}
+
+.sticky-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-top: 1px solid var(--chrome-border);
+}
+
+/* Read Aloud Settings Flyout */
+#readAloudSettingsPanel {
+  top: 60px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: 320px;
+  bottom: auto;
+  border: 1px solid var(--chrome-border);
+}
+
+.range-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.range-row input[type="range"] {
+  flex: 1;
+}
+
+/* Learning Tools Grammar Toggle Rows */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  gap: 10px;
+  font-size: 13.5px;
+}
+
+.toggle-row-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pos-color-badge {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.switch-btn {
+  width: 42px;
+  height: 22px;
+  border-radius: 11px;
+  border: 1.5px solid var(--chrome-fg-muted);
+  background: transparent;
+  position: relative;
+  cursor: pointer;
+  transition: background 140ms, border-color 140ms;
+  flex-shrink: 0;
+}
+
+.switch-btn::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--chrome-fg-muted);
+  transition: transform 140ms, background 140ms;
+}
+
+.switch-btn.active {
+  background: var(--edge-accent);
+  border-color: var(--edge-accent);
+}
+
+.switch-btn.active::after {
+  transform: translateX(19px);
+  background: #ffffff;
+}
+
+/* Inline Go-to-Page input in Bottom Seek Bar */
+.goto-page-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+
+#goToPageInput {
+  width: 48px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--chrome-border);
+  background: var(--canvas-bg);
+  color: var(--chrome-fg);
+  font-size: 12px;
+  text-align: center;
+  outline: none;
+}
+
+#goToPageInput:focus {
+  border-color: var(--edge-accent);
+}
+
+.sticky-nav-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Toast Notification */
+#toast {
+  position: fixed;
+  bottom: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(24, 24, 24, 0.92);
+  color: #ffffff;
+  padding: 8px 18px;
+  font-size: 13px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  z-index: 120;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+#toast.visible {
+  opacity: 1;
+}

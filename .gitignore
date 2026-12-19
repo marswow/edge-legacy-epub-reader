@@ -1,0 +1,11 @@
+# Dependencies
+node_modules/
+
+# Local user bookshelf, imported EPUBs, bookmarks, annotations & preferences
+data/
+
+# Logs & temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
